@@ -383,9 +383,6 @@ export const SettingsScreen = () => {
           <Text style={[styles.footerText, { color: theme.textSecondary, fontWeight: '600' }]}>
             Aplikasi e-Istiwaain {APP_VERSION_LABEL} © 2026
           </Text>
-          <Text style={[styles.footerText, { color: theme.textSecondary, fontSize: 11, marginTop: 2 }]}>
-            {versionInfo.summaryLine}
-          </Text>
         </View>
       </ScrollView>
 
