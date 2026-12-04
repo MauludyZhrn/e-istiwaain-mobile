@@ -6,70 +6,164 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { SafeAreaView} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { ArrowLeft, Layers, ShieldCheck, Wrench } from 'lucide-react-native';
-import { istiwaComponentsData, IstiwaComponentItem } from '../../constants/istiwaComponentsData';
+
+import { useAppStore } from '../../store/useAppStore';
+import { colors } from '../../constants/colors';
+import {
+  istiwaComponentsData,
+  IstiwaComponentItem,
+} from '../../constants/istiwaComponentsData';
 
 export const IstiwaComponentScreen = () => {
   const navigation = useNavigation();
+  const isDarkMode = useAppStore((state) => state.isDarkMode);
+  const theme = isDarkMode ? colors.dark : colors.light;
+
+  const specAccent = isDarkMode ? '#60A5FA' : theme.primary;
+  const sectionLabelColor = isDarkMode ? theme.accent : theme.primary;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+    >
       {/* Header Navigasi */}
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft color="#F8FAFC" size={20} />
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: theme.surface, borderBottomColor: theme.border },
+        ]}
+      >
+        <TouchableOpacity
+          style={[
+            styles.backButton,
+            { backgroundColor: `${theme.primary}15` },
+          ]}
+          onPress={() => navigation.goBack()}
+          accessibilityLabel="Kembali"
+        >
+          <ArrowLeft color={theme.iconi} size={20} />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle}>Komponen Istiwa'ani</Text>
+        <Text style={[styles.topBarTitle, { color: theme.textPrimary }]}>
+          Komponen Istiwa'ani
+        </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
         {/* Banner Ringkasan */}
-        <View style={styles.bannerCard}>
-          <Layers color="#F59E0B" size={32} />
+        <View
+          style={[styles.bannerCard, { backgroundColor: theme.cardPrimary }]}
+        >
+          <Layers color={theme.accent} size={30} />
           <Text style={styles.bannerTitle}>Anatomi Instrumen Istiwa'ani</Text>
           <Text style={styles.bannerDesc}>
-            Pengenalan bagian-bagian fisik alat ukur matahari (gnomon surya) beserta standar operasional kalibrasi di lapangan.
+            Pengenalan bagian-bagian fisik alat ukur matahari (gnomon surya)
+            beserta standar operasional kalibrasi di lapangan.
           </Text>
         </View>
 
         {/* Daftar Komponen */}
-        <Text style={styles.sectionTitle}>DAFTAR KOMPONEN UTAMA</Text>
-        
-        {istiwaComponentsData.map((item: IstiwaComponentItem, index: number) => (
-          <View key={item.id} style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={styles.numberBadge}>
-                <Text style={styles.numberText}>{index + 1}</Text>
+        <Text style={[styles.sectionTitle, { color: sectionLabelColor }]}>
+          DAFTAR KOMPONEN UTAMA
+        </Text>
+
+        {istiwaComponentsData.map(
+          (item: IstiwaComponentItem, index: number) => (
+            <View
+              key={item.id}
+              style={[
+                styles.card,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <View style={styles.cardHeader}>
+                <View
+                  style={[
+                    styles.numberBadge,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <Text style={styles.numberText}>{index + 1}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[styles.componentName, { color: theme.textPrimary }]}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.arabicName, { color: theme.accent }]}>
+                    {item.arabicName}
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.componentName}>{item.name}</Text>
-                <Text style={styles.arabicName}>{item.arabicName}</Text>
+
+              <Text
+                style={[styles.functionText, { color: theme.textSecondary }]}
+              >
+                {item.functionText}
+              </Text>
+
+              {/* Spesifikasi */}
+              <View
+                style={[
+                  styles.infoBox,
+                  {
+                    backgroundColor: theme.background,
+                    borderLeftColor: specAccent,
+                  },
+                ]}
+              >
+                <View style={styles.infoRow}>
+                  <Wrench
+                    color={specAccent}
+                    size={15}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={[styles.infoLabel, { color: specAccent }]}>
+                    Spesifikasi Fisik:
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.infoValue, { color: theme.textSecondary }]}
+                >
+                  {item.specs}
+                </Text>
+              </View>
+
+              {/* SOP Penggunaan */}
+              <View
+                style={[
+                  styles.infoBox,
+                  {
+                    backgroundColor: theme.background,
+                    borderLeftColor: '#10B981',
+                  },
+                ]}
+              >
+                <View style={styles.infoRow}>
+                  <ShieldCheck
+                    color="#10B981"
+                    size={15}
+                    style={{ marginRight: 8 }}
+                  />
+                  <Text style={[styles.infoLabel, { color: '#10B981' }]}>
+                    SOP & Kalibrasi:
+                  </Text>
+                </View>
+                <Text
+                  style={[styles.infoValue, { color: theme.textSecondary }]}
+                >
+                  {item.sopText}
+                </Text>
               </View>
             </View>
-
-            <Text style={styles.functionText}>{item.functionText}</Text>
-
-            {/* Spesifikasi */}
-            <View style={styles.infoBox}>
-              <View style={styles.infoRow}>
-                <Wrench color="#38BDF8" size={16} style={{ marginRight: 8 }} />
-                <Text style={styles.infoLabel}>Spesifikasi Fisik:</Text>
-              </View>
-              <Text style={styles.infoValue}>{item.specs}</Text>
-            </View>
-
-            {/* SOP Penggunaan */}
-            <View style={[styles.infoBox, { borderLeftColor: '#10B981' }]}>
-              <View style={styles.infoRow}>
-                <ShieldCheck color="#10B981" size={16} style={{ marginRight: 8 }} />
-                <Text style={[styles.infoLabel, { color: '#10B981' }]}>SOP & Kalibrasi:</Text>
-              </View>
-              <Text style={styles.infoValue}>{item.sopText}</Text>
-            </View>
-          </View>
-        ))}
+          )
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -78,7 +172,6 @@ export const IstiwaComponentScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
   },
   topBar: {
     flexDirection: 'row',
@@ -86,54 +179,61 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    gap: 12,
   },
   backButton: {
-    padding: 8,
-    marginRight: 8,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   topBarTitle: {
-    color: '#F8FAFC',
     fontSize: 18,
     fontWeight: '700',
   },
   scrollContent: {
     padding: 16,
+    paddingBottom: 32,
   },
   bannerCard: {
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 18,
     padding: 18,
     marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#334155',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
   },
   bannerTitle: {
-    color: '#F8FAFC',
+    color: '#FFFFFF',
     fontSize: 18,
     fontWeight: '700',
     marginTop: 10,
     marginBottom: 6,
   },
   bannerDesc: {
-    color: '#94A3B8',
+    color: 'rgba(255, 255, 255, 0.85)',
     fontSize: 13,
     lineHeight: 20,
   },
   sectionTitle: {
-    color: '#F59E0B',
     fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     marginBottom: 12,
   },
   card: {
-    backgroundColor: '#1E293B',
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 16,
-    marginBottom: 16,
+    marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
   },
   cardHeader: {
     flexDirection: 'row',
@@ -144,7 +244,6 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#0284C7',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
@@ -155,28 +254,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   componentName: {
-    color: '#F8FAFC',
     fontSize: 16,
     fontWeight: '700',
   },
   arabicName: {
-    color: '#F59E0B',
     fontSize: 13,
+    fontWeight: '600',
     marginTop: 2,
   },
   functionText: {
-    color: '#CBD5E1',
     fontSize: 14,
     lineHeight: 20,
-    marginBottom: 12,
+    marginBottom: 10,
   },
   infoBox: {
-    backgroundColor: '#0F172A',
-    borderRadius: 8,
-    padding: 10,
+    borderRadius: 10,
+    padding: 11,
     marginTop: 8,
     borderLeftWidth: 3,
-    borderLeftColor: '#38BDF8',
   },
   infoRow: {
     flexDirection: 'row',
@@ -184,12 +279,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   infoLabel: {
-    color: '#38BDF8',
     fontSize: 12,
     fontWeight: '700',
   },
   infoValue: {
-    color: '#94A3B8',
     fontSize: 12,
     lineHeight: 18,
   },

@@ -6,8 +6,8 @@ import * as Updates from 'expo-updates';
  * Note: app.json "version" remains "1.0.0" to preserve runtimeVersion ("appVersion")
  * compatibility for EAS Update OTA delivery to existing installed APKs.
  */
-export const APP_RELEASE_VERSION = '1.1.0';
-export const APP_OTA_REVISION = 6;
+export const APP_RELEASE_VERSION = '1.1.1';
+export const APP_OTA_REVISION = 7;
 export const APP_NATIVE_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 export const APP_VERSION_LABEL = `v${APP_RELEASE_VERSION}`;
 

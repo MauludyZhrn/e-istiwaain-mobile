@@ -225,8 +225,11 @@ export const HisabScreen = () => {
             <Switch
               value={useGps}
               onValueChange={handleGpsToggle}
-              trackColor={{ false: '#334155', true: '#10B981' }}
-              thumbColor="#FFFFFF"
+              trackColor={{
+                false: isDarkMode ? '#334155' : '#CBD5E1',
+                true: theme.primary,
+              }}
+              thumbColor={useGps ? theme.accent : '#F8FAFC'}
             />
           </View>
         </View>
@@ -277,14 +280,22 @@ export const HisabScreen = () => {
         {/* Action Buttons */}
         <View style={styles.actionRow}>
           <TouchableOpacity
-            style={[styles.calcButton, { backgroundColor: '#10B981' }]}
+            style={[styles.calcButton, { backgroundColor: theme.primary }]}
             onPress={handleCalculate}
           >
             <Text style={styles.calcBtnText}>HITUNG SEKARANG</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.btnReset, { borderColor: '#EF4444' }]}
+            style={[
+              styles.btnReset,
+              {
+                borderColor: '#EF4444',
+                backgroundColor: isDarkMode
+                  ? 'rgba(239, 68, 68, 0.12)'
+                  : 'rgba(239, 68, 68, 0.06)',
+              },
+            ]}
             onPress={handleReset}
           >
             <Text style={[styles.btnResetText, { color: '#EF4444' }]}>HAPUS</Text>
@@ -300,7 +311,13 @@ export const HisabScreen = () => {
 
             {/* TOMBOL ILUSTRASI VISUAL & CARA KERJA ALAT */}
             <TouchableOpacity
-              style={styles.btnIllustration}
+              style={[
+                styles.btnIllustration,
+                {
+                  backgroundColor: theme.cardPrimary,
+                  borderColor: theme.accent,
+                },
+              ]}
               onPress={() => {
                 setModalTab('3d');
                 setShowIllustration(true);
@@ -319,32 +336,32 @@ export const HisabScreen = () => {
             </TouchableOpacity>
 
             {/* CARD 1: PARAMETER KALKULASI UTAMA */}
-            <View style={[styles.card, { backgroundColor: theme.surface }]}>
-              <View style={styles.resultRow}>
+            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Declinasi</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.declination}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>L. Tempat</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.latPlace}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>B. Tempat</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.lngPlace}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Z. Waktu</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.timeZone}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Eq. of Time</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.eqOfTime}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Lintang Ka'bah</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.kabaLat}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Bujur Ka'bah</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.kabaLng}</Text>
               </View>
@@ -355,40 +372,40 @@ export const HisabScreen = () => {
             </View>
 
             {/* CARD 2: HASIL ARAH & AZIMUTH */}
-            <View style={[styles.card, { backgroundColor: theme.surface }]}>
-              <View style={styles.resultRow}>
+            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Arah Qiblat</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.qiblaDirection}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Azm. Qiblat (AK)</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.qiblaAzimuth}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Sudut Wkt. Mthr</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.sunHourAngle}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Arah Matahari</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.sunDirection}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Azm. Matahari (AM)</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.sunAzimuth}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Tinggi Mthr (Irtafa')</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.sunAltitude}</Text>
               </View>
-              <View style={[styles.resultRow, { backgroundColor: 'rgba(245, 158, 11, 0.08)', paddingHorizontal: 6, borderRadius: 6 }]}>
-                <Text style={[styles.resLabel, { color: '#F59E0B', fontWeight: 'bold' }]}>Beda Azimut (BA = AK - AM)</Text>
-                <Text style={[styles.resVal, { color: '#F59E0B', fontWeight: 'bold' }]}>{results.bedaAzimuth}</Text>
+              <View style={[styles.resultRow, { backgroundColor: 'rgba(245, 158, 11, 0.12)', paddingHorizontal: 8, borderRadius: 8, borderBottomWidth: 0, marginVertical: 4 }]}>
+                <Text style={[styles.resLabel, { color: theme.accent, fontWeight: 'bold' }]}>Beda Azimut (BA = AK - AM)</Text>
+                <Text style={[styles.resVal, { color: theme.accent, fontWeight: 'bold' }]}>{results.bedaAzimuth}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Pjg. Bayangan (15cm)</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.shadowLength}</Text>
               </View>
-              <View style={styles.resultRow}>
+              <View style={[styles.resultRow, { borderBottomColor: theme.border }]}>
                 <Text style={[styles.resLabel, { color: theme.textSecondary }]}>Sdt. Wkt. Sbt Mthr</Text>
                 <Text style={[styles.resVal, { color: theme.textPrimary }]}>{results.sunSetHourAngle}</Text>
               </View>
@@ -399,35 +416,57 @@ export const HisabScreen = () => {
             </View>
 
             {/* CARD 3: BANNER RASHDUL QIBLAT */}
-            <View style={styles.rashdulCard}>
-              <Text style={styles.rashdulTitle}>WAKTU RASHDUL QIBLAT</Text>
+            <View style={[styles.rashdulCard, { backgroundColor: theme.cardPrimary }]}>
+              <Text style={[styles.rashdulTitle, { color: theme.accent }]}>
+                WAKTU RASHDUL QIBLAT ({results.tzLabel})
+              </Text>
               <View style={styles.rashdulRow}>
                 <View style={styles.rashdulCol}>
                   <Text style={styles.rashdulLabel}>Waktu Istiwa'</Text>
                   <Text style={styles.rashdulValWhite}>{results.rashdulIstiwa}</Text>
                 </View>
                 <View style={[styles.rashdulCol, { alignItems: 'flex-end' }]}>
-                  <Text style={styles.rashdulLabel}>Waktu WIB</Text>
-                  <Text style={styles.rashdulValAmber}>{results.rashdulWib}</Text>
+                  <Text style={styles.rashdulLabel}>Waktu {results.tzLabel}</Text>
+                  <Text style={[styles.rashdulValAmber, { color: theme.accent }]}>
+                    {results.rashdulLocal}
+                  </Text>
                 </View>
               </View>
+              {results.rashdulShadowNote ? (
+                <Text style={styles.rashdulNote}>{results.rashdulShadowNote}</Text>
+              ) : null}
             </View>
 
             {/* POP-UP MODAL ILUSTRASI & CARA KERJA ALAT */}
             <Modal
               visible={showIllustration}
               transparent
+              statusBarTranslucent
               animationType="fade"
               onRequestClose={() => setShowIllustration(false)}
             >
               <View style={styles.modalOverlay}>
-                <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+                <View
+                  style={[
+                    styles.modalContent,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
+                  ]}
+                >
                   {/* Segmented Control Switcher */}
-                  <View style={styles.segmentContainer}>
+                  <View
+                    style={[
+                      styles.segmentContainer,
+                      {
+                        backgroundColor: isDarkMode
+                          ? 'rgba(255, 255, 255, 0.08)'
+                          : '#F1F5F9',
+                      },
+                    ]}
+                  >
                     <TouchableOpacity
                       style={[
                         styles.segmentBtn,
-                        modalTab === '3d' && styles.segmentBtnActive,
+                        modalTab === '3d' && { backgroundColor: theme.primary },
                       ]}
                       onPress={() => setModalTab('3d')}
                     >
@@ -445,7 +484,7 @@ export const HisabScreen = () => {
                     <TouchableOpacity
                       style={[
                         styles.segmentBtn,
-                        modalTab === 'guide' && styles.segmentBtnActive,
+                        modalTab === 'guide' && { backgroundColor: theme.primary },
                       ]}
                       onPress={() => setModalTab('guide')}
                     >
@@ -591,7 +630,10 @@ export const HisabScreen = () => {
                   )}
 
                   <TouchableOpacity
-                    style={styles.btnCloseModal}
+                    style={[
+                      styles.btnCloseModal,
+                      { backgroundColor: theme.primary },
+                    ]}
                     onPress={() => setShowIllustration(false)}
                   >
                     <Text style={styles.btnCloseText}>Tutup</Text>
@@ -642,9 +684,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   btnIllustration: {
-    backgroundColor: '#0284C7',
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     marginBottom: 12,
   },
@@ -653,14 +695,18 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     fontSize: 14,
   },
-  resultRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: '#E2E8F0' },
+  resultRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: 0.5 },
   resLabel: { fontSize: 13 },
   resVal: { fontSize: 13, fontWeight: 'bold' },
   rashdulCard: {
-    backgroundColor: '#006C4E',
     borderRadius: 20,
     padding: 16,
     marginTop: 6,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.14,
+    shadowRadius: 6,
   },
   rashdulTitle: {
     color: '#F59E0B',
@@ -673,16 +719,26 @@ const styles = StyleSheet.create({
   rashdulRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 10,
   },
   rashdulCol: { flex: 1 },
-  rashdulLabel: { color: '#E2E8F0', fontSize: 11, marginBottom: 4 },
-  rashdulValWhite: { color: '#FFFFFF', fontSize: 18, fontWeight: 'bold' },
-  rashdulValAmber: { color: '#F59E0B', fontSize: 18, fontWeight: 'bold' },
+  rashdulLabel: { color: 'rgba(255, 255, 255, 0.78)', fontSize: 11, marginBottom: 4 },
+  rashdulValWhite: { color: '#FFFFFF', fontSize: 17, fontWeight: 'bold' },
+  rashdulValAmber: { color: '#F59E0B', fontSize: 17, fontWeight: 'bold' },
+  rashdulNote: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.16)',
+  },
 
   // Modal Styles
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.72)',
+    backgroundColor: 'rgba(1, 7, 54, 0.68)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -691,6 +747,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxHeight: '92%',
     borderRadius: 18,
+    borderWidth: 1,
     padding: 16,
     alignItems: 'center',
   },

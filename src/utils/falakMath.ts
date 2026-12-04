@@ -484,23 +484,49 @@ export const calculateFullHisab = (params: {
 
   const tSetDeg = toDegrees(Math.acos(Math.max(-1, Math.min(1, cosTSet))));
 
-  const QRad = toRadians(qiblaAzimuthNum);
-  const psiRad = Math.atan(Math.tan(QRad) * Math.sin(phiRad));
-
-  const sinTRQ =
-    (-Math.sin(QRad) * Math.tan(decRad) * Math.cos(phiRad)) /
-    Math.sqrt(
-      Math.pow(Math.cos(QRad), 2) +
-        Math.pow(Math.sin(QRad), 2) * Math.pow(Math.sin(phiRad), 2)
-    );
-
-  let tRQRad = Math.asin(Math.max(-1, Math.min(1, sinTRQ))) + psiRad;
-  let tRQDeg = toDegrees(tRQRad);
-
-  const tstRQHours = 12 + tRQDeg / 15;
-  const localRQHours = tstRQHours - ephem.equationOfTime / 60 - lngCorrMin / 60;
-
   const tzLabel = getTimeZoneLabel(params.zone);
+  const tzSign = params.zone >= 0 ? '+' : '';
+
+  // Perhitungan Rashdul Qiblat Harian tervalidasi (memilih akar siang hari di atas ufuk untuk zona waktu input)
+  const localRqDate = new Date(params.year, params.month - 1, params.day);
+  const validatedRqEvents = computeLocalRashdulQiblaForDate(
+    localRqDate,
+    latVal,
+    lngVal,
+    params.zone
+  );
+
+  let rashdulIstiwa = '--:--:--';
+  let rashdulLocal = `Tidak terjadi (${tzLabel})`;
+  let rashdulValid = false;
+  let rashdulShadowNote =
+    'Pada tanggal dan koordinat ini, tidak ada waktu siang hari saat azimut Matahari sejajar garis Kiblat.';
+
+  if (validatedRqEvents.length > 0) {
+    const chosenRq = validatedRqEvents[0];
+    const rqDateObj = new Date(chosenRq.timestamp);
+    const rqLocalHours =
+      rqDateObj.getHours() +
+      rqDateObj.getMinutes() / 60 +
+      rqDateObj.getSeconds() / 3600;
+    const rqJd = getJulianDay(
+      params.year,
+      params.month,
+      params.day,
+      rqLocalHours,
+      0,
+      0,
+      params.zone
+    );
+    const rqEphem = getSolarEphemeris(rqJd);
+    const rqIstiwaHours =
+      rqLocalHours + lngCorrMin / 60 + rqEphem.equationOfTime / 60;
+
+    rashdulIstiwa = decimalToTime(rqIstiwaHours);
+    rashdulLocal = chosenRq.timeFullFormatted;
+    rashdulValid = true;
+    rashdulShadowNote = chosenRq.shadowGuidance;
+  }
 
   // Beda Azimut (BA) = Azimut Kiblat - Azimut Matahari (konsep alat Istiwa'aini)
   const bedaAzimuthNum = ((qiblaAzimuthNum - azSunDeg) % 360 + 360) % 360;
@@ -512,7 +538,8 @@ export const calculateFullHisab = (params: {
     declination: toDMS(ephem.declination),
     latPlace: `${toDMS(Math.abs(latVal))} ${latVal < 0 ? 'LS' : 'LU'}`,
     lngPlace: `${toDMS(Math.abs(lngVal))} ${lngVal < 0 ? 'BB' : 'BT'}`,
-    timeZone: `+${params.zone} (${tzLabel})`,
+    timeZone: `${tzSign}${params.zone} (${tzLabel})`,
+    tzLabel,
     eqOfTime: `${ephem.equationOfTime.toFixed(2)} m`,
     kabaLat: `${toDMS(KABA_COORDS.latitude)} LU`,
     kabaLng: `${toDMS(KABA_COORDS.longitude)} BT`,
@@ -535,8 +562,11 @@ export const calculateFullHisab = (params: {
     sunSetHourAngle: toDMS(tSetDeg),
     bdgSdtWktSbt: toDMS(Math.abs(90 - tSetDeg)),
 
-    rashdulIstiwa: decimalToTime(tstRQHours),
-    rashdulWib: `${decimalToTime(localRQHours)} ${tzLabel}`,
+    rashdulIstiwa,
+    rashdulLocal,
+    rashdulWib: rashdulLocal,
+    rashdulValid,
+    rashdulShadowNote,
   };
 };
 
