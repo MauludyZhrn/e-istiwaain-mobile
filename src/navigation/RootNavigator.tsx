@@ -12,6 +12,9 @@ import { PrayerTimeScreen } from '../features/prayertime/PrayerTimeScreen';
 import { SettingsScreen } from '../features/settings/SettingsScreen';
 import { ModuleDetailScreen } from '../features/modules/ModuleDetailScreen';
 import { IstiwaComponentScreen } from '../features/modules/IstiwaComponentScreen';
+import { NotificationCenterScreen } from '../features/notifications/NotificationCenterScreen';
+import { FalakAgendaScreen } from '../features/agenda/FalakAgendaScreen';
+import { ActivityHistoryScreen } from '../features/activity/ActivityHistoryScreen';
 
 import { useAppStore } from '../store/useAppStore';
 import { colors } from '../constants/colors';
@@ -22,10 +25,13 @@ import {
 } from '../services/locationService';
 import {
   stopAzanSound,
+  syncAstronomyAgendaNotification,
   syncPrayerNotifications,
+  syncPresentedAppNotifications,
 } from '../services/soundService';
 import {
   calculatePrayerTimes,
+  calculateUpcomingRashdulQibla,
   getDefaultTimezone,
 } from '../utils/falakMath';
 
@@ -41,8 +47,11 @@ export type RootTabParamList = {
 // Tipe Param Utama (Stack)
 export type RootStackParamList = {
   MainTabs: undefined;
-  Modules: undefined;
+  Modules: { moduleId?: string } | undefined;
   Komponen: undefined;
+  NotificationCenter: undefined;
+  FalakAgenda: undefined;
+  ActivityHistory: undefined;
 };
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -161,10 +170,12 @@ export const RootNavigator = () => {
       if (
         (prevState === 'background' || prevState === 'inactive') &&
         nextState === 'active' &&
-        hasHydrated &&
-        (useAppStore.getState().autoLocation ?? true)
+        hasHydrated
       ) {
-        void handleAppForegroundLocationSync();
+        void syncPresentedAppNotifications();
+        if (useAppStore.getState().autoLocation ?? true) {
+          void handleAppForegroundLocationSync();
+        }
       }
     });
 
@@ -175,6 +186,29 @@ export const RootNavigator = () => {
 
   useEffect(() => {
     if (!hasHydrated) return;
+
+    void syncPresentedAppNotifications();
+
+    const now = new Date();
+    const tz = getDefaultTimezone(now);
+    const agenda = calculateUpcomingRashdulQibla(
+      now,
+      userLocation?.latitude ?? null,
+      userLocation?.longitude ?? null,
+      tz
+    );
+    if (agenda.nextGlobal) {
+      void syncAstronomyAgendaNotification(
+        agenda.nextGlobal,
+        notificationsEnabled
+      );
+    }
+    if (agenda.nextLocal) {
+      void syncAstronomyAgendaNotification(
+        agenda.nextLocal,
+        notificationsEnabled
+      );
+    }
 
     if (!notificationsEnabled) {
       void stopAzanSound();
@@ -187,10 +221,10 @@ export const RootNavigator = () => {
     const lat = userLocation?.latitude ?? -6.9982;
     const lng = userLocation?.longitude ?? 110.4079;
     const todayTimes = calculatePrayerTimes(
-      new Date(),
+      now,
       lat,
       lng,
-      getDefaultTimezone(),
+      tz,
       calculationMethod
     );
 
@@ -211,11 +245,16 @@ export const RootNavigator = () => {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       {/* Layar Utama dengan Bottom Tab */}
       <Stack.Screen name="MainTabs" component={MainTabNavigator} />
-      
+
       {/* Layar Detail yang diakses via Dashboard (Tanpa Bottom Tab) */}
       <Stack.Screen name="Modules" component={ModuleDetailScreen} />
-      {/* <Stack.Screen name="Komponen" component={KomponenScreen} /> */}
       <Stack.Screen name="Komponen" component={IstiwaComponentScreen} />
+      <Stack.Screen
+        name="NotificationCenter"
+        component={NotificationCenterScreen}
+      />
+      <Stack.Screen name="FalakAgenda" component={FalakAgendaScreen} />
+      <Stack.Screen name="ActivityHistory" component={ActivityHistoryScreen} />
     </Stack.Navigator>
   );
 };

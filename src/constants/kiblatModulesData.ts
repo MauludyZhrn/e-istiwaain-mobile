@@ -130,4 +130,73 @@ export const kiblatModulesData: KiblatModule[] = [
       'GAGAS, National Report of Saudi Arabia, XXIV FIG Congress, 2010',
     ],
   },
+  {
+    id: 'rashdul-qibla',
+    slug: 'rashdul-qibla',
+    title: 'Rashdul Qibla: Menentukan Kiblat dari Bayangan Matahari',
+    subtitle:
+      'Memahami fenomena Istiwa\' A\'zham (Rashdul Qibla Global) dan Rashdul Qibla Lokal untuk kalibrasi arah kiblat secara langsung tanpa kompas magnetik.',
+    category: 'sop_lapangan',
+    readTimeMinutes: 7,
+    difficulty: 'dasar',
+    iconName: 'sun',
+    summary:
+      'Panduan ilmiah dan praktis pengamatan bayangan matahari saat Istiwa\' A\'zham dan Rashdul Qibla harian menggunakan tongkat istiwa\' (gnomon).',
+    blocks: [
+      {
+        type: 'paragraph',
+        content:
+          'Rashdul Qibla (رصد القبلة) adalah metode ilmu falak untuk meluruskan arah kiblat dengan memanfaatkan bayangan benda tegak lurus yang disinari Matahari pada waktu tertentu. Karena mengandalkan posisi benda langit secara langsung, metode ini bebas dari gangguan anomali magnetik dan deklinasi kompas.',
+      },
+      {
+        type: 'h2',
+        content: '1. Rashdul Qibla Global (Istiwa\' A\'zham)',
+      },
+      {
+        type: 'paragraph',
+        content:
+          'Dua kali dalam setahun, gerak semu tahunan Matahari membawa nilai deklinasi Matahari tepat sama dengan lintang geografis Ka\'bah (φK ≈ +21° 25\' LU). Ketika pada tanggal tersebut Matahari berkulminasi di meridian Makkah (λK ≈ 39° 49\' BT), Matahari berada persis di titik zenit Ka\'bah.',
+      },
+      {
+        type: 'formula',
+        title: 'Syarat Astronomis Istiwa\' A\'zham',
+        expression: 'δ Matahari = φ Ka\'bah (+21.4225° LU)  &  T_Makkah = 12:00 Waktu Hakiki',
+        explanation:
+          'Terjadi setiap tahun sekitar tanggal 27–28 Mei (~16:18 WIB) dan 15–16 Juli (~16:27 WIB). Seluruh wilayah yang sedang mengalami siang hari dapat memverifikasi arah kiblat secara langsung.',
+        variables: [
+          { symbol: 'δ', meaning: 'Deklinasi Matahari saat transit Makkah' },
+          { symbol: 'φK', meaning: 'Lintang Ka\'bah', value: '+21.4225° LU' },
+          { symbol: 'λK', meaning: 'Bujur Ka\'bah', value: '+39.8262° BT' },
+        ],
+      },
+      {
+        type: 'h2',
+        content: '2. Rashdul Qibla Lokal (Harian)',
+      },
+      {
+        type: 'paragraph',
+        content:
+          'Selain dua momen global setiap tahun, setiap lokasi di permukaan bumi yang disinari Matahari memiliki waktu harian saat azimut Matahari tepat sejajar (atau berlawanan 180°) dengan azimut Kiblat setempat. Waktu ini dihitung secara spesifik menurut lintang, bujur, deklinasi harian, dan Equation of Time.',
+      },
+      {
+        type: 'h2',
+        content: '3. Langkah Praktis Pengamatan di Lapangan',
+      },
+      {
+        type: 'paragraph',
+        content:
+          '1) Siapkan tongkat lurus (gnomon/Istiwa\'ani) atau tali berbeban (lot/asy-syaqul) pada permukaan datar yang terverifikasi waterpass. 2) Sinkronkan jam dengan waktu standar lokal yang akurat (BMKG/NTP). 3) Tepat pada waktu Rashdul Qibla, tandai garis bayangan yang jatuh di bidang datar. 4) Untuk Istiwa\' A\'zham di Indonesia, tarik garis dari ujung bayangan menuju pangkal tongkat — itulah arah Kiblat sejati.',
+      },
+      {
+        type: 'quote',
+        text: 'Mengamati bayangan Matahari saat Istiwa\' A\'zham merupakan cara verifikasi arah kiblat yang paling akurat, sederhana, dan dapat dilakukan siapa saja.',
+        source: 'Pedoman Pengukuran Arah Kiblat, Kementerian Agama RI',
+      },
+    ],
+    references: [
+      'Kementerian Agama RI, Pedoman Ilmu Falak Praktis & Penentuan Arah Kiblat',
+      'Jean Meeus, Astronomical Algorithms, 2nd Edition, Willmann-Bell',
+      'Muhyiddin Khazin, Ilmu Falak dalam Teori dan Praktik, Yogyakarta',
+    ],
+  },
 ];

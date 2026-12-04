@@ -3,7 +3,12 @@ import { Image, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as Notifications from 'expo-notifications';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { AdhanSoundType } from '../store/useAppStore';
+import {
+  AdhanSoundType,
+  NotificationCategory,
+  useAppStore,
+} from '../store/useAppStore';
+import { RashdulQiblaEvent } from '../utils/falakMath';
 
 export interface AzanPlaybackState {
   isPlaying: boolean;
@@ -453,7 +458,13 @@ export const syncPrayerNotifications = (
     if (isExpoGo) return false;
 
     try {
-      await Notifications.cancelAllScheduledNotificationsAsync();
+      const existingScheduled =
+        await Notifications.getAllScheduledNotificationsAsync();
+      for (const req of existingScheduled) {
+        if (req.identifier.startsWith('prayer-alarm-')) {
+          await Notifications.cancelScheduledNotificationAsync(req.identifier);
+        }
+      }
       if (!notificationsEnabled) {
         return true;
       }
@@ -536,6 +547,8 @@ export const syncPrayerNotifications = (
             data: {
               prayerKey: p.key,
               prayerName: p.name,
+              category: 'prayer',
+              scheduledDateKey: `${targetDate.getFullYear()}-${targetDate.getMonth() + 1}-${targetDate.getDate()}`,
             },
           },
           trigger: {
@@ -556,3 +569,166 @@ export const syncPrayerNotifications = (
   syncQueuePromise = syncQueuePromise.then(runSync, runSync);
   return syncQueuePromise;
 };
+
+/**
+ * Mencatat notifikasi aktual dari Expo Notifications ke Notification Center lokal
+ * dengan deduplikasi berdasarkan identifier unik.
+ */
+export function recordNotificationToCenter(
+  notification: Notifications.Notification,
+  options?: { markRead?: boolean }
+) {
+  const content = notification.request.content;
+  const data = (content.data || {}) as {
+    prayerKey?: string;
+    prayerName?: string;
+    category?: NotificationCategory;
+    eventId?: string;
+    isInAppPlayback?: boolean;
+    scheduledDateKey?: string;
+  };
+
+  if (data.isInAppPlayback) return;
+
+  const baseId = notification.request.identifier;
+  const dedupId = data.scheduledDateKey
+    ? `${baseId}-${data.scheduledDateKey}`
+    : baseId;
+
+  const category: NotificationCategory =
+    data.category === 'astronomy' || baseId.startsWith('astro-')
+      ? 'astronomy'
+      : 'prayer';
+
+  const title =
+    content.title ||
+    (category === 'astronomy'
+      ? 'Agenda Astronomi Falak'
+      : data.prayerName
+      ? `Waktu ${data.prayerName} Telah Tiba`
+      : 'Pengingat Waktu Shalat');
+
+  const body =
+    content.body ||
+    (category === 'astronomy'
+      ? 'Peristiwa pengamatan astronomi akan segera berlangsung.'
+      : 'Mari menunaikan ibadah shalat tepat waktu.');
+
+  const store = useAppStore.getState();
+  store.addNotification({
+    id: dedupId,
+    title,
+    body,
+    category,
+    createdAt: notification.date
+      ? notification.date > 1e12
+        ? notification.date
+        : notification.date * 1000
+      : Date.now(),
+    read: options?.markRead ?? false,
+    meta: {
+      prayerKey: data.prayerKey,
+      prayerName: data.prayerName,
+      eventId: data.eventId,
+      targetScreen: category === 'astronomy' ? 'FalakAgenda' : 'PrayerTime',
+    },
+  });
+
+  if (options?.markRead) {
+    store.markNotificationRead(dedupId);
+  }
+}
+
+/**
+ * Menyinkronkan notifikasi milik aplikasi yang saat ini masih aktif di tray
+ * (bukan membaca riwayat notifikasi sistem Android yang sudah dihapus).
+ */
+export async function syncPresentedAppNotifications(): Promise<void> {
+  if (isExpoGo) return;
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    for (const notification of presented) {
+      recordNotificationToCenter(notification);
+    }
+  } catch {
+    // Abaikan jika API presented notifications tidak tersedia pada runtime tertentu
+  }
+}
+
+/**
+ * Menjadwalkan pengingat astronomi aktual untuk peristiwa Rashdul Qibla tervalidasi
+ * dan mencatat pemberitahuan astronomi ke Notification Center jika waktunya dekat.
+ */
+export async function syncAstronomyAgendaNotification(
+  event: RashdulQiblaEvent | null,
+  notificationsEnabled: boolean
+): Promise<void> {
+  if (!event || !event.isObservableAtLocation) return;
+
+  const nowMs = Date.now();
+  const diffMs = event.timestamp - nowMs;
+  if (diffMs <= 0) return;
+
+  const withinNoticeWindow =
+    event.type === 'global'
+      ? diffMs <= 7 * 24 * 3600 * 1000
+      : diffMs <= 12 * 3600 * 1000;
+
+  if (withinNoticeWindow) {
+    useAppStore.getState().addNotification({
+      id: `astro-notice-${event.id}`,
+      title: `☀️ ${event.title}`,
+      body: `Pengamatan pada ${event.dateFormatted} pukul ${event.timeFormatted}. ${event.validationNote}.`,
+      category: 'astronomy',
+      meta: {
+        eventId: event.id,
+        targetScreen: 'FalakAgenda',
+      },
+    });
+  }
+
+  if (isExpoGo || !notificationsEnabled) return;
+
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+
+    await ensureAdhanNotificationChannels();
+
+    const reminderOffsetMs = 15 * 60 * 1000;
+    const triggerMs =
+      diffMs > reminderOffsetMs + 5000
+        ? event.timestamp - reminderOffsetMs
+        : event.timestamp;
+
+    if (triggerMs <= Date.now() + 5000) return;
+
+    const existing = await Notifications.getAllScheduledNotificationsAsync();
+    const targetIdentifier = `astro-reminder-${event.id}`;
+    if (existing.some((n) => n.identifier === targetIdentifier)) {
+      return;
+    }
+
+    await Notifications.scheduleNotificationAsync({
+      identifier: targetIdentifier,
+      content: {
+        title: `☀️ Pengingat ${event.title}`,
+        body: `Jadwal pengamatan ${event.timeFormatted} (${event.dateFormatted}). Siapkan tongkat istiwa'/gnomon di area terbuka.`,
+        sound: 'default',
+        autoDismiss: true,
+        priority: Notifications.AndroidNotificationPriority.HIGH,
+        data: {
+          category: 'astronomy',
+          eventId: event.id,
+        },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(triggerMs),
+        ...(Platform.OS === 'android' ? { channelId: 'adhan-reminder' } : {}),
+      },
+    });
+  } catch {
+    // Jangan ganggu alur utama jika penjadwalan pengingat astronomi gagal
+  }
+}

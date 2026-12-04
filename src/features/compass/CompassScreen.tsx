@@ -21,6 +21,7 @@ import {
 } from 'lucide-react-native';
 
 import { useAppStore } from '../../store/useAppStore';
+import { showAppDialog } from '../../components/ui/AppDialog';
 import { colors } from '../../constants/colors';
 import { useLocation } from '../../hooks/useLocation';
 import {
@@ -35,6 +36,7 @@ type ScreenTab = 'compass' | 'camera' | 'falak';
 
 export const CompassScreen = () => {
   const isDarkMode = useAppStore((state) => state.isDarkMode);
+  const addActivity = useAppStore((state) => state.addActivity);
   const theme = isDarkMode ? colors.dark : colors.light;
   const { location } = useLocation();
 
@@ -116,6 +118,31 @@ export const CompassScreen = () => {
       if (!res.granted) return;
     }
     setActiveTab('camera');
+  };
+
+  const handleSaveQiblaMeasurement = () => {
+    const deviasi = Math.abs(Math.round(angleDiff));
+    const statusText = isFacingQibla
+      ? 'Arah Kiblat Tepat'
+      : `Deviasi ${deviasi}° (${angleDiff > 0 ? 'ke kanan' : 'ke kiri'})`;
+
+    addActivity({
+      type: 'qibla',
+      title: 'Pengukuran Kompas Arah Kiblat',
+      summary: `Azimut ${qiblaAzimuth.toFixed(2)}° (${qiblaData.qiblaAzimuthDMS}) • Heading HP ${heading}° • ${statusText}`,
+      locationLabel:
+        location?.addressName ||
+        location?.cityName ||
+        `${qiblaData.userLatDMS}, ${qiblaData.userLngDMS}`,
+      metrics: `Jarak ke Ka'bah ${qiblaData.distanceKm.toLocaleString('id-ID')} km • SBMD ${qiblaData.sbmd.toFixed(2)}°`,
+    });
+
+    showAppDialog({
+      variant: 'success',
+      title: 'Pengukuran Kiblat Tersimpan',
+      message: `Azimut Kiblat ${qiblaAzimuth.toFixed(2)}° (${qiblaData.qiblaAzimuthDMS}) pada heading ${heading}° telah dicatat ke Riwayat Aktivitas.`,
+      confirmText: 'Selesai',
+    });
   };
 
   return (
@@ -521,6 +548,27 @@ export const CompassScreen = () => {
                 </Text>
               </View>
             </View>
+
+            {/* Tombol Simpan Pengukuran Kiblat ke Riwayat Aktivitas */}
+            <TouchableOpacity
+              style={[
+                styles.openDetailBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.accent,
+                  borderWidth: 1.5,
+                  marginBottom: 10,
+                },
+              ]}
+              onPress={handleSaveQiblaMeasurement}
+            >
+              <CheckCircle2 size={18} color={theme.accent} />
+              <Text
+                style={[styles.openDetailBtnText, { color: theme.textPrimary }]}
+              >
+                Simpan Pengukuran Kiblat
+              </Text>
+            </TouchableOpacity>
 
             {/* Tombol Pintas ke Detail Hisab Falak */}
             <TouchableOpacity

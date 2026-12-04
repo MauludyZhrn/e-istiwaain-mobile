@@ -7,7 +7,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { ArrowLeft } from 'lucide-react-native';
 import { kiblatModulesData } from '../../constants/kiblatModulesData';
 import {
@@ -17,9 +17,11 @@ import {
 } from '../../types/module';
 
 export const ModuleDetailScreen = () => {
-  // Mengambil modul pertama sebagai sampel data
-  const moduleData = kiblatModulesData[0];
   const navigation = useNavigation();
+  const route = useRoute<any>();
+  const requestedId = route?.params?.moduleId as string | undefined;
+  const moduleData =
+    kiblatModulesData.find((m) => m.id === requestedId) ?? kiblatModulesData[0];
 
   const renderBlock = (block: ContentBlock, index: number) => {
     switch (block.type) {
@@ -99,7 +101,11 @@ export const ModuleDetailScreen = () => {
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <ArrowLeft color="#F8FAFC" size={20} />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle}>Modul Arah Kiblat</Text>
+        <Text style={styles.topBarTitle}>
+          {moduleData.id === 'rashdul-qibla'
+            ? 'Modul Rashdul Qibla'
+            : 'Modul Arah Kiblat'}
+        </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>

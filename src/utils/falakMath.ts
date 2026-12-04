@@ -637,3 +637,674 @@ export const calculatePrayerTimes = (
     Isya: isyaTime,
   };
 };
+
+// ============================================================================
+// ENGINE ASTRONOMI HARIAN (TERBIT, KULMINASI, TERBENAM, AZIMUT & TINGGI)
+// ============================================================================
+
+export interface DailyAstronomyData {
+  sunrise: string | null;
+  sunriseFull: string | null;
+  transit: string;
+  transitFull: string;
+  sunset: string | null;
+  sunsetFull: string | null;
+  azimuthDeg: number;
+  azimuthFormatted: string;
+  azimuthDMS: string;
+  azimuthCardinal: string;
+  altitudeDeg: number;
+  altitudeFormatted: string;
+  isSunAboveHorizon: boolean;
+  declinationDeg: number;
+  equationOfTimeMin: number;
+  tzLabel: string;
+}
+
+const isValidCoords = (lat?: number | null, lng?: number | null): boolean =>
+  typeof lat === 'number' &&
+  typeof lng === 'number' &&
+  Number.isFinite(lat) &&
+  Number.isFinite(lng) &&
+  lat >= -90 &&
+  lat <= 90 &&
+  lng >= -180 &&
+  lng <= 180;
+
+/**
+ * Menghitung Azimut (0°–360° dari Utara sejati searah jarum jam) dan Tinggi Matahari
+ * pada timestamp tertentu di lokasi pengamat menggunakan rumus trigonometri bola.
+ */
+export const calculateSolarHorizontalCoords = (
+  date: Date,
+  lat: number,
+  lng: number,
+  tz: number = getDefaultTimezone(date)
+): {
+  azimuthDeg: number;
+  altitudeDeg: number;
+  declinationDeg: number;
+  equationOfTimeMin: number;
+} | null => {
+  if (!isValidCoords(lat, lng) || Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const jd = getJulianDay(
+    date.getFullYear(),
+    date.getMonth() + 1,
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    tz
+  );
+  const ephem = getSolarEphemeris(jd);
+
+  const meridianStd = tz * 15;
+  const lngCorrMin = (lng - meridianStd) * 4;
+  const tstMin =
+    date.getHours() * 60 +
+    date.getMinutes() +
+    date.getSeconds() / 60 +
+    lngCorrMin +
+    ephem.equationOfTime;
+
+  const hourAngleDeg = (tstMin / 60 - 12) * 15;
+  const phiRad = toRadians(lat);
+  const decRad = toRadians(ephem.declination);
+  const hAngleRad = toRadians(hourAngleDeg);
+
+  const sinAlt =
+    Math.sin(phiRad) * Math.sin(decRad) +
+    Math.cos(phiRad) * Math.cos(decRad) * Math.cos(hAngleRad);
+  const clampedSinAlt = Math.max(-1, Math.min(1, sinAlt));
+  const altitudeDeg = toDegrees(Math.asin(clampedSinAlt));
+
+  // Formula atan2 bebas singularitas kuadran untuk azimut dari Utara sejati (UTSB)
+  const y = -Math.sin(hAngleRad) * Math.cos(decRad);
+  const x =
+    Math.sin(decRad) * Math.cos(phiRad) -
+    Math.cos(decRad) * Math.sin(phiRad) * Math.cos(hAngleRad);
+  const azimuthDeg = (toDegrees(Math.atan2(y, x)) + 360) % 360;
+
+  if (!Number.isFinite(azimuthDeg) || !Number.isFinite(altitudeDeg)) {
+    return null;
+  }
+
+  return {
+    azimuthDeg,
+    altitudeDeg,
+    declinationDeg: ephem.declination,
+    equationOfTimeMin: ephem.equationOfTime,
+  };
+};
+
+/**
+ * Menghitung parameter astronomi matahari harian (terbit, kulminasi/transit, terbenam,
+ * serta azimut & tinggi matahari saat ini) berbasis ephemeris Jean Meeus.
+ */
+export const calculateDailyAstronomy = (
+  date: Date,
+  lat: number,
+  lng: number,
+  tz: number = getDefaultTimezone(date)
+): DailyAstronomyData | null => {
+  if (!isValidCoords(lat, lng) || Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const instant = calculateSolarHorizontalCoords(date, lat, lng, tz);
+  if (!instant) return null;
+
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const lngCorrHours = (lng - tz * 15) / 15;
+  const phiRad = toRadians(lat);
+
+  // 1. Kulminasi / Transit Matahari (iterasi 2 tahap untuk akurasi detik)
+  const jdNoon = getJulianDay(year, month, day, 12, 0, 0, tz);
+  const ephemNoon = getSolarEphemeris(jdNoon);
+  let transitHours = 12 - ephemNoon.equationOfTime / 60 - lngCorrHours;
+  const jdTransit = getJulianDay(year, month, day, transitHours, 0, 0, tz);
+  const ephemTransit = getSolarEphemeris(jdTransit);
+  transitHours = 12 - ephemTransit.equationOfTime / 60 - lngCorrHours;
+
+  // 2. Terbit & Terbenam Astronomis (h0 = -0.8333°: refraksi 34' + semi-diameter 16')
+  const h0Rad = toRadians(-0.8333);
+  const computeRiseSet = (isRise: boolean): number | null => {
+    const dec0 = toRadians(ephemTransit.declination);
+    const cosT0 =
+      (Math.sin(h0Rad) - Math.sin(phiRad) * Math.sin(dec0)) /
+      (Math.cos(phiRad) * Math.cos(dec0));
+    if (!Number.isFinite(cosT0) || cosT0 < -1 || cosT0 > 1) {
+      return null;
+    }
+
+    const t0Hours = toDegrees(Math.acos(cosT0)) / 15;
+    const approxHours = isRise ? transitHours - t0Hours : transitHours + t0Hours;
+
+    // Iterasi kedua pada jam perkiraan terbit/terbenam
+    const jdApprox = getJulianDay(year, month, day, approxHours, 0, 0, tz);
+    const ephemApprox = getSolarEphemeris(jdApprox);
+    const dec1 = toRadians(ephemApprox.declination);
+    const cosT1 =
+      (Math.sin(h0Rad) - Math.sin(phiRad) * Math.sin(dec1)) /
+      (Math.cos(phiRad) * Math.cos(dec1));
+    if (!Number.isFinite(cosT1) || cosT1 < -1 || cosT1 > 1) {
+      return null;
+    }
+
+    const t1Hours = toDegrees(Math.acos(cosT1)) / 15;
+    const refinedTransit = 12 - ephemApprox.equationOfTime / 60 - lngCorrHours;
+    return isRise ? refinedTransit - t1Hours : refinedTransit + t1Hours;
+  };
+
+  const sunriseHours = computeRiseSet(true);
+  const sunsetHours = computeRiseSet(false);
+
+  const sunriseFull = sunriseHours !== null ? decimalToTime(sunriseHours) : null;
+  const transitFull = decimalToTime(transitHours);
+  const sunsetFull = sunsetHours !== null ? decimalToTime(sunsetHours) : null;
+
+  const altSign = instant.altitudeDeg >= 0 ? '+' : '';
+
+  return {
+    sunrise: sunriseFull ? sunriseFull.substring(0, 5) : null,
+    sunriseFull,
+    transit: transitFull.substring(0, 5),
+    transitFull,
+    sunset: sunsetFull ? sunsetFull.substring(0, 5) : null,
+    sunsetFull,
+    azimuthDeg: instant.azimuthDeg,
+    azimuthFormatted: `${instant.azimuthDeg.toFixed(1)}°`,
+    azimuthDMS: toDMS(instant.azimuthDeg),
+    azimuthCardinal: getCardinalDirection(instant.azimuthDeg),
+    altitudeDeg: instant.altitudeDeg,
+    altitudeFormatted: `${altSign}${instant.altitudeDeg.toFixed(1)}°`,
+    isSunAboveHorizon: instant.altitudeDeg > 0,
+    declinationDeg: instant.declinationDeg,
+    equationOfTimeMin: instant.equationOfTimeMin,
+    tzLabel: getTimeZoneLabel(tz),
+  };
+};
+
+// ============================================================================
+// ENGINE AGENDA FALAK: RASHDUL QIBLA GLOBAL (ISTIWA' A'ZHAM) & LOKAL
+// ============================================================================
+
+export type RashdulQiblaType = 'global' | 'local';
+
+export interface RashdulQiblaEvent {
+  id: string;
+  type: RashdulQiblaType;
+  title: string;
+  subtitle: string;
+  timestamp: number; // UTC epoch ms
+  dateFormatted: string;
+  timeFormatted: string; // HH:MM WIB/WITA/WIT
+  timeFullFormatted: string; // HH:MM:SS WIB/WITA/WIT
+  shadowGuidance: string;
+  solarAltitudeDeg: number | null;
+  solarDeclinationDeg: number;
+  isObservableAtLocation: boolean;
+  validationNote: string;
+}
+
+export interface RashdulQiblaAgenda {
+  primaryEvent: RashdulQiblaEvent | null;
+  nextGlobal: RashdulQiblaEvent | null;
+  nextLocal: RashdulQiblaEvent | null;
+  upcomingEvents: RashdulQiblaEvent[];
+}
+
+const MONTHS_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+const DAYS_ID = [
+  'Minggu',
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+];
+
+const formatIndonesianDate = (date: Date): string =>
+  `${DAYS_ID[date.getDay()]}, ${date.getDate()} ${MONTHS_ID[date.getMonth()]} ${date.getFullYear()}`;
+
+const minAngularDiffDeg = (a: number, b: number): number => {
+  const diff = Math.abs(((a - b + 540) % 360) - 180);
+  return diff;
+};
+
+/**
+ * Menghitung timestamp (UTC epoch ms) terjadinya Istiwa' A'zham (Matahari tepat di atas Ka'bah)
+ * pada suatu tahun kalender Masehi melalui pencarian numerik deklinasi δ == φ_Ka'bah saat transit Makkah.
+ */
+const computeGlobalRashdulQiblaForYear = (
+  year: number,
+  userLat?: number | null,
+  userLng?: number | null,
+  tz: number = getDefaultTimezone()
+): RashdulQiblaEvent[] => {
+  const events: RashdulQiblaEvent[] = [];
+  const tzLabel = getTimeZoneLabel(tz);
+
+  // Dua jendela astronomis setiap tahun: akhir Mei (deklinasi naik) & pertengahan Juli (deklinasi turun)
+  const windows: Array<{
+    key: string;
+    month: number;
+    startDay: number;
+    endDay: number;
+    phaseLabel: string;
+  }> = [
+    { key: 'mei', month: 5, startDay: 24, endDay: 31, phaseLabel: 'Periode I • Mei' },
+    { key: 'juli', month: 7, startDay: 12, endDay: 19, phaseLabel: 'Periode II • Juli' },
+  ];
+
+  for (const win of windows) {
+    let bestCandidate: {
+      diffDeg: number;
+      utcMs: number;
+      decDeg: number;
+      day: number;
+    } | null = null;
+
+    for (let day = win.startDay; day <= win.endDay; day++) {
+      // Estimasi awal transit Matahari di meridian Ka'bah (UTC)
+      const jdApprox = getJulianDay(year, win.month, day, 9.3, 0, 0, 0);
+      const ephem0 = getSolarEphemeris(jdApprox);
+      let utTransitHours = 12 - ephem0.equationOfTime / 60 - KABA_COORDS.longitude / 15;
+
+      // Iterasi kedua pada jam transit eksak Makkah
+      const jdExact = getJulianDay(year, win.month, day, utTransitHours, 0, 0, 0);
+      const ephemExact = getSolarEphemeris(jdExact);
+      utTransitHours = 12 - ephemExact.equationOfTime / 60 - KABA_COORDS.longitude / 15;
+
+      const diffDeg = Math.abs(ephemExact.declination - KABA_COORDS.latitude);
+      const totalMsInDay = Math.round(utTransitHours * 3600 * 1000);
+      const utcMs = Date.UTC(year, win.month - 1, day, 0, 0, 0) + totalMsInDay;
+
+      if (!bestCandidate || diffDeg < bestCandidate.diffDeg) {
+        bestCandidate = {
+          diffDeg,
+          utcMs,
+          decDeg: ephemExact.declination,
+          day,
+        };
+      }
+    }
+
+    // Validasi astronomis ketat: selisih deklinasi Matahari terhadap lintang Ka'bah harus < 0.25°
+    if (!bestCandidate || bestCandidate.diffDeg > 0.25) {
+      continue;
+    }
+
+    const eventDate = new Date(bestCandidate.utcMs);
+    const localHours =
+      eventDate.getHours() +
+      eventDate.getMinutes() / 60 +
+      eventDate.getSeconds() / 3600;
+    const timeFull = decimalToTime(localHours);
+
+    let solarAlt: number | null = null;
+    let isObservable = true;
+    if (isValidCoords(userLat, userLng)) {
+      const horiz = calculateSolarHorizontalCoords(
+        eventDate,
+        userLat as number,
+        userLng as number,
+        tz
+      );
+      if (horiz) {
+        solarAlt = horiz.altitudeDeg;
+        isObservable = horiz.altitudeDeg > 0;
+      }
+    }
+
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    const dateKey = `${eventDate.getFullYear()}-${pad(eventDate.getMonth() + 1)}-${pad(eventDate.getDate())}`;
+
+    events.push({
+      id: `rq-global-${dateKey}`,
+      type: 'global',
+      title: `Rashdul Qibla Global (${win.phaseLabel})`,
+      subtitle: 'Istiwa\' A\'zham — Matahari tepat di atas Ka\'bah',
+      timestamp: bestCandidate.utcMs,
+      dateFormatted: formatIndonesianDate(eventDate),
+      timeFormatted: `${timeFull.substring(0, 5)} ${tzLabel}`,
+      timeFullFormatted: `${timeFull} ${tzLabel}`,
+      shadowGuidance: isObservable
+        ? 'Bayangan benda tegak lurus pada waktu ini mengarah tepat membelakangi Ka\'bah (garis bayangan menunjuk ke arah Kiblat).'
+        : 'Pada lokasi koordinat Anda, Matahari berada di bawah ufuk saat Istiwa\' A\'zham berlangsung.',
+      solarAltitudeDeg: solarAlt,
+      solarDeclinationDeg: bestCandidate.decDeg,
+      isObservableAtLocation: isObservable,
+      validationNote: `δ = +${bestCandidate.decDeg.toFixed(2)}° (φ Ka'bah = +${KABA_COORDS.latitude.toFixed(2)}°, Δδ = ${bestCandidate.diffDeg.toFixed(2)}°)`,
+    });
+  }
+
+  return events;
+};
+
+/**
+ * Menghitung Rashdul Qibla Lokal (Harian) tervalidasi untuk suatu tanggal & koordinat pengamat.
+ * Memverifikasi kedua akar persamaan sudut jam terhadap tinggi Matahari (> 1°) & azimut aktual.
+ */
+const computeLocalRashdulQiblaForDate = (
+  date: Date,
+  lat: number,
+  lng: number,
+  tz: number = getDefaultTimezone(date)
+): RashdulQiblaEvent[] => {
+  if (!isValidCoords(lat, lng) || Number.isNaN(date.getTime())) {
+    return [];
+  }
+
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const tzLabel = getTimeZoneLabel(tz);
+
+  const qiblaAz = calculateQiblaAzimuth(lat, lng);
+  const QRad = toRadians(qiblaAz);
+  const phiRad = toRadians(lat);
+  const lngCorrHours = (lng - tz * 15) / 15;
+
+  const jdNoon = getJulianDay(year, month, day, 12, 0, 0, tz);
+  const ephem0 = getSolarEphemeris(jdNoon);
+
+  const solveRoots = (decDeg: number): number[] => {
+    const decRad = toRadians(decDeg);
+    const sinQ = Math.sin(QRad);
+    const cosQ = Math.cos(QRad);
+    const R = Math.hypot(cosQ, sinQ * Math.sin(phiRad));
+    if (R === 0) return [];
+
+    const B = Math.atan2(sinQ * Math.sin(phiRad), cosQ);
+    const sinVal = (-sinQ * Math.tan(decRad) * Math.cos(phiRad)) / R;
+    if (!Number.isFinite(sinVal) || sinVal < -1 || sinVal > 1) {
+      return [];
+    }
+
+    const base = Math.asin(sinVal);
+    const normalizeRad = (rad: number) => {
+      let deg = toDegrees(rad) % 360;
+      if (deg > 180) deg -= 360;
+      if (deg < -180) deg += 360;
+      return deg;
+    };
+    return [normalizeRad(B + base), normalizeRad(B + (Math.PI - base))];
+  };
+
+  const initialRootsDeg = solveRoots(ephem0.declination);
+  const validEvents: RashdulQiblaEvent[] = [];
+
+  for (let idx = 0; idx < initialRootsDeg.length; idx++) {
+    let hDeg = initialRootsDeg[idx];
+    let localHours = 12 + hDeg / 15 - ephem0.equationOfTime / 60 - lngCorrHours;
+
+    // Iterasi kedua pada jam perkiraan agar deklinasi & EoT akurat
+    const jdRefined = getJulianDay(year, month, day, localHours, 0, 0, tz);
+    const ephemRefined = getSolarEphemeris(jdRefined);
+    const refinedRoots = solveRoots(ephemRefined.declination);
+    if (refinedRoots.length === 0) continue;
+
+    // Pilih akar terdekat dengan estimasi awal
+    hDeg = refinedRoots.reduce((prev, curr) =>
+      Math.abs(curr - hDeg) < Math.abs(prev - hDeg) ? curr : prev
+    );
+    localHours = 12 + hDeg / 15 - ephemRefined.equationOfTime / 60 - lngCorrHours;
+
+    if (!Number.isFinite(localHours) || localHours < 0 || localHours >= 24) {
+      continue;
+    }
+
+    const hInt = Math.floor(localHours);
+    const mFloat = (localHours - hInt) * 60;
+    const mInt = Math.floor(mFloat);
+    const sInt = Math.round((mFloat - mInt) * 60);
+    const eventDate = new Date(year, month - 1, day, hInt, mInt, sInt);
+
+    // Validasi ketat terhadap posisi matahari aktual
+    const actual = calculateSolarHorizontalCoords(eventDate, lat, lng, tz);
+    if (!actual || actual.altitudeDeg <= 1.0) {
+      continue;
+    }
+
+    const diffToward = minAngularDiffDeg(actual.azimuthDeg, qiblaAz);
+    const oppositeQibla = (qiblaAz + 180) % 360;
+    const diffOpposite = minAngularDiffDeg(actual.azimuthDeg, oppositeQibla);
+
+    if (diffToward > 0.6 && diffOpposite > 0.6) {
+      continue;
+    }
+
+    const isSunAtQibla = diffToward <= diffOpposite;
+    const timeFull = decimalToTime(localHours);
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    const dateKey = `${year}-${pad(month)}-${pad(day)}`;
+
+    validEvents.push({
+      id: `rq-local-${dateKey}-${isSunAtQibla ? 'direct' : 'anti'}`,
+      type: 'local',
+      title: 'Rashdul Qibla Lokal (Harian)',
+      subtitle: isSunAtQibla
+        ? 'Matahari searah Azimut Kiblat lokasi Anda'
+        : 'Matahari berlawanan 180° dari Azimut Kiblat',
+      timestamp: eventDate.getTime(),
+      dateFormatted: formatIndonesianDate(eventDate),
+      timeFormatted: `${timeFull.substring(0, 5)} ${tzLabel}`,
+      timeFullFormatted: `${timeFull} ${tzLabel}`,
+      shadowGuidance: isSunAtQibla
+        ? 'Bayangan tongkat gnomon mengarah membelakangi Kiblat — tarik garis dari ujung bayangan menuju pangkal tongkat untuk arah Kiblat.'
+        : 'Bayangan tongkat gnomon mengarah langsung menuju Kiblat — tarik garis dari pangkal tongkat menuju ujung bayangan.',
+      solarAltitudeDeg: actual.altitudeDeg,
+      solarDeclinationDeg: actual.declinationDeg,
+      isObservableAtLocation: true,
+      validationNote: `Az Matahari ${actual.azimuthDeg.toFixed(1)}° • Tinggi +${actual.altitudeDeg.toFixed(1)}°`,
+    });
+  }
+
+  return validEvents.sort((a, b) => a.timestamp - b.timestamp);
+};
+
+/**
+ * Mengembalikan agenda Rashdul Qibla berikutnya (Global Istiwa' A'zham & Lokal Harian)
+ * yang seluruhnya dihitung dan divalidasi secara astronomis.
+ */
+export const calculateUpcomingRashdulQibla = (
+  now: Date = new Date(),
+  lat?: number | null,
+  lng?: number | null,
+  tz: number = getDefaultTimezone(now)
+): RashdulQiblaAgenda => {
+  if (Number.isNaN(now.getTime())) {
+    return {
+      primaryEvent: null,
+      nextGlobal: null,
+      nextLocal: null,
+      upcomingEvents: [],
+    };
+  }
+
+  const nowMs = now.getTime();
+  const currentYear = now.getFullYear();
+
+  const globalCandidates = [
+    ...computeGlobalRashdulQiblaForYear(currentYear, lat, lng, tz),
+    ...computeGlobalRashdulQiblaForYear(currentYear + 1, lat, lng, tz),
+  ]
+    .filter((ev) => ev.timestamp > nowMs)
+    .sort((a, b) => a.timestamp - b.timestamp);
+
+  const nextGlobal = globalCandidates[0] ?? null;
+
+  let nextLocal: RashdulQiblaEvent | null = null;
+  if (isValidCoords(lat, lng)) {
+    for (let dayOffset = 0; dayOffset <= 7; dayOffset++) {
+      const probeDate = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + dayOffset
+      );
+      const localMatches = computeLocalRashdulQiblaForDate(
+        probeDate,
+        lat as number,
+        lng as number,
+        tz
+      ).filter((ev) => ev.timestamp > nowMs);
+
+      if (localMatches.length > 0) {
+        nextLocal = localMatches[0];
+        break;
+      }
+    }
+  }
+
+  const upcomingEvents = [
+    ...(nextLocal ? [nextLocal] : []),
+    ...globalCandidates.slice(0, 2),
+  ].sort((a, b) => a.timestamp - b.timestamp);
+
+  // Prioritaskan Rashdul Qibla Global (Istiwa' A'zham) jika dalam 30 hari, atau tampilkan Global sebagai agenda utama jika belum ada GPS lokal
+  const primaryEvent =
+    nextGlobal &&
+    (!nextLocal || nextGlobal.timestamp - nowMs <= 30 * 24 * 3600 * 1000)
+      ? nextGlobal
+      : nextLocal ?? nextGlobal;
+
+  return {
+    primaryEvent,
+    nextGlobal,
+    nextLocal,
+    upcomingEvents,
+  };
+};
+
+/**
+ * Format countdown positif (tanpa tanda minus) dari timestamp target dan waktu sekarang.
+ */
+export const formatPositiveDuration = (
+  targetTimestamp: number,
+  nowTimestamp: number = Date.now(),
+  includeDays: boolean = true
+): string => {
+  const diffSec = Math.max(0, Math.floor((targetTimestamp - nowTimestamp) / 1000));
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
+  if (includeDays && diffSec >= 86400) {
+    const days = Math.floor(diffSec / 86400);
+    const hours = Math.floor((diffSec % 86400) / 3600);
+    const minutes = Math.floor((diffSec % 3600) / 60);
+    return `${days} hari ${pad(hours)} jam ${pad(minutes)} mnt`;
+  }
+
+  const hours = Math.floor(diffSec / 3600);
+  const minutes = Math.floor((diffSec % 3600) / 60);
+  const seconds = diffSec % 60;
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+};
+
+/**
+ * Menghitung jadwal shalat terdekat berikutnya beserta countdown positif (HH:MM:SS)
+ * termasuk transisi akurat ke Imsak esok hari.
+ */
+export const calculateNextPrayerCountdown = (
+  now: Date,
+  lat: number,
+  lng: number,
+  tz: number = getDefaultTimezone(now),
+  method: CalculationMethod = 'Kemenag RI (Falak)'
+): {
+  name: string;
+  time: string;
+  countdown: string;
+  isTomorrow: boolean;
+  todayTimes: ReturnType<typeof calculatePrayerTimes>;
+} | null => {
+  if (!isValidCoords(lat, lng) || Number.isNaN(now.getTime())) {
+    return null;
+  }
+
+  const todayTimes = calculatePrayerTimes(now, lat, lng, tz, method);
+  const list = [
+    { name: 'Imsak', timeStr: todayTimes.Imsak },
+    { name: 'Subuh', timeStr: todayTimes.Subuh },
+    { name: 'Dhuha', timeStr: todayTimes.Dhuha },
+    { name: 'Zuhur', timeStr: todayTimes.Zuhur },
+    { name: 'Asar', timeStr: todayTimes.Asar },
+    { name: 'Maghrib', timeStr: todayTimes.Maghrib },
+    { name: 'Isya', timeStr: todayTimes.Isya },
+  ];
+
+  const nowMs = now.getTime();
+  for (const item of list) {
+    if (!item.timeStr || !item.timeStr.includes(':')) continue;
+    const [h, m] = item.timeStr.split(':').map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) continue;
+
+    const target = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      h,
+      m,
+      0,
+      0
+    );
+    if (target.getTime() > nowMs) {
+      return {
+        name: item.name,
+        time: item.timeStr,
+        countdown: formatPositiveDuration(target.getTime(), nowMs, false),
+        isTomorrow: false,
+        todayTimes,
+      };
+    }
+  }
+
+  // Semua jadwal hari ini telah berlalu -> hitung Imsak esok hari secara akurat
+  const tomorrow = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1
+  );
+  const tomorrowTimes = calculatePrayerTimes(tomorrow, lat, lng, tz, method);
+  const fallbackStr = tomorrowTimes.Imsak.includes(':')
+    ? tomorrowTimes.Imsak
+    : todayTimes.Imsak;
+  const [h, m] = fallbackStr.split(':').map(Number);
+  const targetTomorrow = new Date(
+    tomorrow.getFullYear(),
+    tomorrow.getMonth(),
+    tomorrow.getDate(),
+    Number.isNaN(h) ? 4 : h,
+    Number.isNaN(m) ? 0 : m,
+    0,
+    0
+  );
+
+  return {
+    name: 'Imsak',
+    time: fallbackStr,
+    countdown: formatPositiveDuration(targetTomorrow.getTime(), nowMs, false),
+    isTomorrow: true,
+    todayTimes,
+  };
+};

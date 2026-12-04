@@ -13,7 +13,9 @@ import { useAppStore } from './src/store/useAppStore';
 import {
   ensureAdhanNotificationChannels,
   normalizeAdhanSound,
+  recordNotificationToCenter,
   stopAzanSound,
+  syncPresentedAppNotifications,
   trackActiveNotificationAdhan,
 } from './src/services/soundService';
 
@@ -55,8 +57,11 @@ export default function App() {
     if (isExpoGo) return;
 
     ensureAdhanNotificationChannels();
+    void syncPresentedAppNotifications();
 
     const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
+      recordNotificationToCenter(notification, { markRead: false });
+
       const state = useAppStore.getState();
       const data = notification.request.content.data as
         | { prayerKey?: string; prayerName?: string; isInAppPlayback?: boolean }
@@ -75,6 +80,7 @@ export default function App() {
     });
 
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      recordNotificationToCenter(response.notification, { markRead: true });
       void stopAzanSound({
         notificationIdToDismiss: response.notification.request.identifier,
       });

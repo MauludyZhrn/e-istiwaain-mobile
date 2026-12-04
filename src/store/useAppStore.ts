@@ -25,6 +25,35 @@ export interface UserLocationData {
   updatedAt?: number;
 }
 
+export type NotificationCategory = 'prayer' | 'astronomy';
+
+export interface AppNotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  category: NotificationCategory;
+  createdAt: number;
+  read: boolean;
+  meta?: {
+    prayerKey?: string;
+    prayerName?: string;
+    eventId?: string;
+    targetScreen?: 'PrayerTime' | 'FalakAgenda' | 'Hisab';
+  };
+}
+
+export type ActivityType = 'hisab' | 'qibla' | 'observation';
+
+export interface ActivityRecord {
+  id: string;
+  type: ActivityType;
+  title: string;
+  summary: string;
+  timestamp: number;
+  locationLabel?: string;
+  metrics?: string;
+}
+
 interface AppState {
   isDarkMode: boolean;
   toggleTheme: () => void;
@@ -43,6 +72,26 @@ interface AppState {
 
   calculationMethod: CalculationMethod;
   setCalculationMethod: (method: CalculationMethod) => void;
+
+  notifications: AppNotificationItem[];
+  addNotification: (
+    item: Omit<AppNotificationItem, 'createdAt' | 'read'> & {
+      createdAt?: number;
+      read?: boolean;
+    }
+  ) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  clearNotifications: () => void;
+
+  activityHistory: ActivityRecord[];
+  addActivity: (
+    item: Omit<ActivityRecord, 'id' | 'timestamp'> & {
+      id?: string;
+      timestamp?: number;
+    }
+  ) => void;
+  clearActivities: () => void;
 }
 
 const safeAsyncStorage: StateStorage = {
@@ -98,6 +147,62 @@ export const useAppStore = create<AppState>()(
       // Metode Kalkulasi
       calculationMethod: 'Kemenag RI (Falak)',
       setCalculationMethod: (method) => set({ calculationMethod: method }),
+
+      // Pusat Notifikasi Lokal (Event Aktual Aplikasi, Deduplikasi per Identifier)
+      notifications: [],
+      addNotification: (item) =>
+        set((state) => {
+          if (!item.id || state.notifications.some((n) => n.id === item.id)) {
+            return state;
+          }
+          const nextItem: AppNotificationItem = {
+            ...item,
+            createdAt: item.createdAt ?? Date.now(),
+            read: item.read ?? false,
+          };
+          return {
+            notifications: [nextItem, ...state.notifications].slice(0, 100),
+          };
+        }),
+      markNotificationRead: (id) =>
+        set((state) => ({
+          notifications: state.notifications.map((n) =>
+            n.id === id ? { ...n, read: true } : n
+          ),
+        })),
+      markAllNotificationsRead: () =>
+        set((state) => ({
+          notifications: state.notifications.map((n) =>
+            n.read ? n : { ...n, read: true }
+          ),
+        })),
+      clearNotifications: () => set({ notifications: [] }),
+
+      // Riwayat Aktivitas Pengguna (Hisab, Kiblat, Observasi)
+      activityHistory: [],
+      addActivity: (item) =>
+        set((state) => {
+          const timestamp = item.timestamp ?? Date.now();
+          const id =
+            item.id ??
+            `${item.type}-${timestamp}-${Math.random().toString(36).slice(2, 7)}`;
+          if (state.activityHistory.some((a) => a.id === id)) {
+            return state;
+          }
+          const nextRecord: ActivityRecord = {
+            id,
+            type: item.type,
+            title: item.title,
+            summary: item.summary,
+            timestamp,
+            locationLabel: item.locationLabel,
+            metrics: item.metrics,
+          };
+          return {
+            activityHistory: [nextRecord, ...state.activityHistory].slice(0, 50),
+          };
+        }),
+      clearActivities: () => set({ activityHistory: [] }),
     }),
     {
       name: 'app-storage',

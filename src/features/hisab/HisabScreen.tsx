@@ -22,6 +22,7 @@ import { IstiwaainiScene3D } from '../../components/IstiwaainiScene3D';
 
 export const HisabScreen = () => {
   const isDarkMode = useAppStore((state) => state.isDarkMode);
+  const addActivity = useAppStore((state) => state.addActivity);
   const theme = isDarkMode ? colors.dark : colors.light;
   const { location, refreshing, errorMsg, autoLocation, refetch } = useLocation();
 
@@ -163,6 +164,16 @@ export const HisabScreen = () => {
     });
 
     setResults(calcResults);
+
+    addActivity({
+      type: 'hisab',
+      title: "Perhitungan Hisab Istiwa'ani",
+      summary: `Azimut Kiblat ${calcResults.qiblaAzimuth} • Matahari ${calcResults.sunAzimuth} (Tinggi ${calcResults.sunAltitudeNum.toFixed(1)}°)`,
+      locationLabel:
+        (useGps && (location?.addressName || location?.cityName)) ||
+        `${calcResults.latPlace}, ${calcResults.lngPlace}`,
+      metrics: `BA ${calcResults.bedaAzimuth} • Rashdul Kiblat ${calcResults.rashdulWib}`,
+    });
   };
 
   const handleReset = () => {
@@ -293,6 +304,15 @@ export const HisabScreen = () => {
               onPress={() => {
                 setModalTab('3d');
                 setShowIllustration(true);
+                addActivity({
+                  type: 'observation',
+                  title: "Observasi Simulasi Istiwa'aini 3D",
+                  summary: `Beda Azimut ${results.bedaAzimuth} • Bayangan 15 cm: ${results.shadowLength}`,
+                  locationLabel:
+                    (useGps && (location?.addressName || location?.cityName)) ||
+                    `${results.latPlace}, ${results.lngPlace}`,
+                  metrics: `Tinggi Matahari ${results.sunAltitudeNum.toFixed(1)}° • Azimut ${results.sunAzimuth}`,
+                });
               }}
             >
               <Text style={styles.btnIllustrationText}>☀️ Ilustrasi Alat Istiwa'aini & Cara Pakai</Text>
